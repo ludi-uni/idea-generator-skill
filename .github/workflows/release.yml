@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Validate source
+        run: npm run validate
+      - name: Validate release tag
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Refusing non-stable release tag: $TAG" >&2
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          {
+            echo "TAG=$TAG"
+            echo "VERSION=$VERSION"
+          } >> "$GITHUB_ENV"
+      - name: Package release
+        shell: pwsh
+        run: ./scripts/package.ps1 -Version "${{ env.VERSION }}" -OutputDirectory dist
+      - name: Verify archive allowlist
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path 'dist' "idea-generator-v${{ env.VERSION }}.zip"))
+          try {
+            $actual = @($archive.Entries | Where-Object { -not $_.FullName.EndsWith('/') } | ForEach-Object FullName | Sort-Object)
+            $expected = @(
+              'idea-generator/LICENSE',
+              'idea-generator/README.md',
+              'idea-generator/SKILL.md',
+              'idea-generator/agents/openai.yaml',
+              'idea-generator/assets/icon.svg',
+              'idea-generator/examples/high.md',
+              'idea-generator/examples/low.md',
+              'idea-generator/examples/medium.md',
+              'idea-generator/references/examples.md',
+              'idea-generator/references/generation-rules.md',
+              'idea-generator/references/mutation-rules.md',
+              'idea-generator/references/output-format.md'
+            ) | Sort-Object
+            if (Compare-Object $expected $actual) { throw 'Archive allowlist mismatch' }
+          } finally {
+            $archive.Dispose()
+          }
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" "dist/idea-generator-$TAG.zip" --verify-tag --generate-notes --title "Idea Generator $TAG"

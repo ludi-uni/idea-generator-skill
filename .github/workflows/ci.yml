@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions: read-all
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Validate source
+        run: npm run validate
+      - name: Package dry-run
+        shell: pwsh
+        run: ./scripts/package.ps1 -Version 0.0.0 -OutputDirectory dist
+      - name: Verify archive allowlist
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [IO.Compression.ZipFile]::OpenRead('dist/idea-generator-v0.0.0.zip')
+          try {
+            $actual = @($archive.Entries | Where-Object { -not $_.FullName.EndsWith('/') } | ForEach-Object FullName | Sort-Object)
+            $expected = @(
+              'idea-generator/LICENSE',
+              'idea-generator/README.md',
+              'idea-generator/SKILL.md',
+              'idea-generator/agents/openai.yaml',
+              'idea-generator/assets/icon.svg',
+              'idea-generator/examples/high.md',
+              'idea-generator/examples/low.md',
+              'idea-generator/examples/medium.md',
+              'idea-generator/references/examples.md',
+              'idea-generator/references/generation-rules.md',
+              'idea-generator/references/mutation-rules.md',
+              'idea-generator/references/output-format.md'
+            ) | Sort-Object
+            if (Compare-Object $expected $actual) { throw 'Archive allowlist mismatch' }
+          } finally {
+            $archive.Dispose()
+          }
