@@ -139,6 +139,17 @@ test("rejects allowlisted paths reached through a directory junction", () => {
   assert.match(validateSkill(root, { mode: "package" }).join("\n"), /symbolic link|junction/i);
 });
 
+test("does not read a SKILL.md file symlink target", () => {
+  const root = writeValidSkill(fixtureRoot());
+  const externalSkill = join(dirname(root), "external-SKILL.md");
+  writeFileSync(externalSkill, "---\nname: [broken\n---\n");
+  rmSync(join(root, "SKILL.md"));
+  symlinkSync(externalSkill, join(root, "SKILL.md"), "file");
+  const diagnostics = validateSkill(root, { mode: "package" }).join("\n");
+  assert.match(diagnostics, /symbolic link|junction/i);
+  assert.doesNotMatch(diagnostics, /invalid YAML frontmatter/i);
+});
+
 test("rejects secret-shaped content in an allowed file", () => {
   const root = writeValidSkill(fixtureRoot());
   writeFileSync(join(root, "README.md"), "-----BEGIN " + "PRIVATE KEY-----\n");
@@ -156,6 +167,21 @@ test("continues secret scanning after a broken Skill link", () => {
   assert.match(diagnostics, /potential secret/i);
 });
 
+for (const [label, content] of [
+  ["common token prefix", "sk-" + "A".repeat(12)],
+  ["secret-like assignment", "API_KEY=" + "abcd1234"],
+  ["environment-file name", "Copy .env.example"],
+  ["Windows user-profile path", "C:" + "\\Users\\alice\\secret.txt"],
+  ["Unix home path", "/home/" + "alice/.ssh/id_rsa"],
+  ["UNC path", "\\\\" + "server\\share\\secret.txt"],
+]) {
+  test(`rejects ${label} secret-shaped content`, () => {
+    const root = writeValidSkill(fixtureRoot());
+    writeFileSync(join(root, "README.md"), content + "\n");
+    assert.match(validateSkill(root, { mode: "package" }).join("\n"), /potential secret/i);
+  });
+}
+
 test("source mode permits development files while package mode rejects them", () => {
   const root = writeValidSkill(fixtureRoot());
   writeFileSync(join(root, "CHANGELOG.md"), "# Changelog\n");
@@ -165,4 +191,30 @@ test("source mode permits development files while package mode rejects them", ()
   const diagnostics = validateSkill(root, { mode: "package" }).join("\n");
   assert.match(diagnostics, /unexpected package file: CHANGELOG\.md/i);
   assert.match(diagnostics, /unexpected package file: scripts\/safe\.mjs/i);
+});
+
+test("source mode excludes repository development trees while package mode rejects them", () => {
+  const root = writeValidSkill(fixtureRoot());
+  writeFileSync(join(root, "CHANGELOG.md"), "# Changelog\n");
+  for (const directory of [".git", "node_modules", "dist"]) {
+    const external = join(dirname(root), `external-${directory.replace(/[^a-z]+/gi, "")}`);
+    mkdirSync(external);
+    writeFileSync(join(external, "payload.txt"), "development-only\n");
+    symlinkSync(external, join(root, directory), "junction");
+  }
+  assert.deepEqual(validateSkill(root, { mode: "source" }), []);
+  const diagnostics = validateSkill(root, { mode: "package" }).join("\n");
+  assert.match(diagnostics, /unexpected package entry: (?:\.git|node_modules|dist)|symbolic link|junction/i);
+});
+
+test("rejects Markdown reference definitions outside the Skill root", () => {
+  const root = writeValidSkill(fixtureRoot());
+  writeFileSync(join(root, "README.md"), "[outside]: ../outside.md\n");
+  assert.match(validateSkill(root, { mode: "package" }).join("\n"), /outside the Skill root/i);
+});
+
+test("rejects absolute Markdown reference definitions", () => {
+  const root = writeValidSkill(fixtureRoot());
+  writeFileSync(join(root, "README.md"), "[outside]: //server/share/file.md\n");
+  assert.match(validateSkill(root, { mode: "package" }).join("\n"), /absolute Markdown target/i);
 });

@@ -49,10 +49,11 @@ function isSymlinkPath(root, candidate) {
   return false;
 }
 
-function enumerate(root, diagnostics) {
+function enumerate(root, diagnostics, mode) {
   const files = new Map();
   const kinds = new Map();
   const entries = [];
+  const excludedDevelopmentTrees = mode === "source" ? new Set([".git", "node_modules", "dist"]) : new Set();
 
   function walk(directory) {
     let children;
@@ -63,6 +64,7 @@ function enumerate(root, diagnostics) {
       return;
     }
     for (const child of children) {
+      if (excludedDevelopmentTrees.has(child.name)) continue;
       const absolute = join(directory, child.name);
       const relativeName = displayPath(relative(root, absolute));
       entries.push(relativeName);
@@ -106,7 +108,8 @@ function extractFrontmatter(contents, diagnostics) {
   }
 }
 
-function validateMetadata(skillRoot, diagnostics) {
+function validateMetadata(skillRoot, diagnostics, files) {
+  if (files.get("SKILL.md") !== "file") return;
   const skillPath = join(skillRoot, "SKILL.md");
   let contents;
   try {
@@ -142,6 +145,30 @@ function stripMarkdownTarget(target) {
   return withoutTitle.split(/[?#]/, 1)[0];
 }
 
+function validateMarkdownTarget(root, relativeName, absolute, rawTarget, diagnostics) {
+  const target = stripMarkdownTarget(rawTarget);
+  if (!target || target.startsWith("#")) return;
+  if (markdownTargetIsExternal(target)) {
+    diagnostics.push(`${relativeName} contains an absolute Markdown target: ${rawTarget}`);
+    return;
+  }
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(target)) return;
+  const targetPath = resolve(dirname(absolute), target);
+  if (!isWithinRoot(root, targetPath)) {
+    diagnostics.push(`${relativeName} Markdown target is outside the Skill root: ${rawTarget}`);
+    return;
+  }
+  if (isSymlinkPath(root, targetPath)) {
+    diagnostics.push(`${relativeName} Markdown target reaches a symbolic link or junction: ${rawTarget}`);
+    return;
+  }
+  try {
+    lstatSync(targetPath);
+  } catch {
+    diagnostics.push(`${relativeName} contains a broken Markdown link: ${rawTarget}`);
+  }
+}
+
 function validateMarkdownFile(root, relativeName, diagnostics) {
   const absolute = join(root, relativeName.split("/").join(sep));
   let contents;
@@ -153,27 +180,11 @@ function validateMarkdownFile(root, relativeName, diagnostics) {
   const markdownLinkPattern = /!?\[[^\]]*\]\(([^)\r\n]+)\)/g;
   for (const match of contents.matchAll(markdownLinkPattern)) {
     const rawTarget = match[1].trim();
-    const target = stripMarkdownTarget(rawTarget);
-    if (!target || target.startsWith("#")) continue;
-    if (markdownTargetIsExternal(target)) {
-      diagnostics.push(`${relativeName} contains an absolute Markdown target: ${rawTarget}`);
-      continue;
-    }
-    if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(target)) continue;
-    const targetPath = resolve(dirname(absolute), target);
-    if (!isWithinRoot(root, targetPath)) {
-      diagnostics.push(`${relativeName} Markdown target is outside the Skill root: ${rawTarget}`);
-      continue;
-    }
-    if (isSymlinkPath(root, targetPath)) {
-      diagnostics.push(`${relativeName} Markdown target reaches a symbolic link or junction: ${rawTarget}`);
-      continue;
-    }
-    try {
-      lstatSync(targetPath);
-    } catch {
-      diagnostics.push(`${relativeName} contains a broken Markdown link: ${rawTarget}`);
-    }
+    validateMarkdownTarget(root, relativeName, absolute, rawTarget, diagnostics);
+  }
+  const markdownReferencePattern = /^\s{0,3}\[[^\]]+\]:\s*(<[^>\r\n]+>|[^\s\r\n]+)/gm;
+  for (const match of contents.matchAll(markdownReferencePattern)) {
+    validateMarkdownTarget(root, relativeName, absolute, match[1], diagnostics);
   }
 }
 
@@ -199,7 +210,7 @@ const SECRET_RULES = [
   ["private-key header", /-----BEGIN [^-\r\n]*PRIVATE KEY-----/i],
   ["token prefix", /\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{12,}|xox[baprs]-[A-Za-z0-9-]{8,}|npm_[A-Za-z0-9]{12,}|pypi-[A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20,}|Bearer\s+[A-Za-z0-9._-]{12,})\b/i],
   ["secret assignment", /\b(?:api[_-]?key|secret|token|password|passwd|private[_-]?key)\s*[:=]\s*["']?[^\s"']{4,}/i],
-  [".env filename", /(?:^|[\\/])\.env(?:[.\\/]|$)/i],
+  [".env filename", /(?:^|[\s"'(\\/])\.env(?:[.\-_/\\]|$)/i],
   ["Windows user-profile path", /\b[A-Za-z]:\\Users\\[^\\/\r\n]+(?:\\[^\\/\r\n]+)*/i],
   ["Unix home path", /(?:^|[\s"'(])(?:~\/|\/home\/[^\s"')]+|\/Users\/[^\s"')]+)/i],
   ["UNC path", /(?:^|[\s"'(])(?:\\\\[^\\/\s]+\\[^\r\n\s]+|\/\/[^\/\s]+\/[^\r\n\s]+)/],
@@ -250,9 +261,9 @@ export function validateSkill(skillRoot, { mode = "source" } = {}) {
   }
   if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) return [`Skill root must be a directory: ${displayPath(root)}`];
 
-  const { entries, files, kinds } = enumerate(root, diagnostics);
+  const { entries, files, kinds } = enumerate(root, diagnostics, mode);
   validateFileSet(mode, root, entries, files, kinds, diagnostics);
-  validateMetadata(root, diagnostics);
+  validateMetadata(root, diagnostics, files);
   for (const relativeName of RELEASE_FILES) {
     if (relativeName.endsWith(".md") && files.get(relativeName) === "file") validateMarkdownFile(root, relativeName, diagnostics);
   }
