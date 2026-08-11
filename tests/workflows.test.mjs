@@ -128,6 +128,28 @@ function assertPublishContract(step) {
   ]);
 }
 
+function assertReleaseTokenScope(workflow) {
+  assert.equal(workflow.env, undefined, "GH_TOKEN must not be workflow-scoped");
+  const publishSteps = [];
+  for (const [jobName, job] of Object.entries(workflow.jobs ?? {})) {
+    assert.equal(job.env?.GH_TOKEN, undefined, jobName + " must not have a job-scoped GH_TOKEN");
+    for (const step of job.steps ?? []) {
+      if (step.name === "Publish GitHub release") {
+        publishSteps.push({ jobName, step });
+      } else {
+        assert.equal(
+          step.env?.GH_TOKEN,
+          undefined,
+          jobName + "/" + (step.name ?? "unnamed") + " must not have a step-scoped GH_TOKEN",
+        );
+      }
+    }
+  }
+  assert.equal(publishSteps.length, 1, "exactly one publish step may carry GH_TOKEN");
+  assert.deepEqual(publishSteps[0].step.env, { GH_TOKEN: "${{ github.token }}" });
+  return publishSteps[0].step;
+}
+
 function usesActions(workflow, jobName) {
   return stepsOf(workflow, jobName)
     .filter((step) => typeof step.uses === "string")
@@ -215,23 +237,50 @@ test("release executes tests and validation before packaging", () => {
 
 test("release publishes the exact tag archive with a scoped GitHub token", () => {
   const { workflow } = readWorkflow("release");
-  const job = workflow.jobs.release;
-  const steps = stepsOf(workflow, "release");
-  const publishStep = namedStep(workflow, "release", "Publish GitHub release");
+  const publishStep = assertReleaseTokenScope(workflow);
 
   assertPublishContract(publishStep);
-  assert.deepEqual(publishStep.env, { GH_TOKEN: "${{ github.token }}" });
-  assert.equal(workflow.env, undefined, "GH_TOKEN must not be workflow-scoped");
-  assert.equal(job.env, undefined, "GH_TOKEN must not be job-scoped");
   assert.ok(
     stepIndex(workflow, "release", "Verify archive allowlist") <
       stepIndex(workflow, "release", "Publish GitHub release"),
     "release must verify the archive before publishing",
   );
-  for (const step of steps) {
-    if (step === publishStep) continue;
-    assert.equal(step.env?.GH_TOKEN, undefined, "GH_TOKEN must exist only on the publish step");
-  }
+});
+
+test("release token scope rejects tokens added to a second job", () => {
+  const jobLevelMutation = structuredClone(readWorkflow("release").workflow);
+  jobLevelMutation.jobs.audit = {
+    "runs-on": "ubuntu-latest",
+    env: { GH_TOKEN: "job-level-decoy" },
+    steps: [
+      {
+        name: "Audit",
+        run: "echo audit",
+      },
+    ],
+  };
+  assert.throws(
+    () => assertReleaseTokenScope(jobLevelMutation),
+    assert.AssertionError,
+    "workflow token scope must cover every job-level env",
+  );
+
+  const stepLevelMutation = structuredClone(readWorkflow("release").workflow);
+  stepLevelMutation.jobs.audit = {
+    "runs-on": "ubuntu-latest",
+    steps: [
+      {
+        name: "Audit",
+        env: { GH_TOKEN: "step-level-decoy" },
+        run: "echo audit",
+      },
+    ],
+  };
+  assert.throws(
+    () => assertReleaseTokenScope(stepLevelMutation),
+    assert.AssertionError,
+    "workflow token scope must cover every step-level env",
+  );
 });
 
 test("workflow contract rejects commented decoys and extra archive entries", () => {
