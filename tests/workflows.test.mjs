@@ -129,7 +129,7 @@ function assertPublishContract(step) {
 }
 
 function assertReleaseTokenScope(workflow) {
-  assert.equal(workflow.env, undefined, "GH_TOKEN must not be workflow-scoped");
+  assert.equal(workflow.env?.GH_TOKEN, undefined, "GH_TOKEN must not be workflow-scoped");
   const publishSteps = [];
   for (const [jobName, job] of Object.entries(workflow.jobs ?? {})) {
     assert.equal(job.env?.GH_TOKEN, undefined, jobName + " must not have a job-scoped GH_TOKEN");
@@ -280,6 +280,23 @@ test("release token scope rejects tokens added to a second job", () => {
     () => assertReleaseTokenScope(stepLevelMutation),
     assert.AssertionError,
     "workflow token scope must cover every step-level env",
+  );
+});
+
+test("release token scope permits benign workflow env but rejects workflow GH_TOKEN", () => {
+  const benignWorkflowEnv = structuredClone(readWorkflow("release").workflow);
+  benignWorkflowEnv.env = { SAFE_FLAG: "1" };
+  assert.doesNotThrow(
+    () => assertReleaseTokenScope(benignWorkflowEnv),
+    "unrelated workflow env must remain permitted",
+  );
+
+  const workflowToken = structuredClone(readWorkflow("release").workflow);
+  workflowToken.env = { GH_TOKEN: "workflow-level-decoy" };
+  assert.throws(
+    () => assertReleaseTokenScope(workflowToken),
+    assert.AssertionError,
+    "workflow-level GH_TOKEN must be rejected",
   );
 });
 
