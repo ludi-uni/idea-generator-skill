@@ -1,0 +1,19 @@
+{
+  "repository": "ludi-uni/idea_mutator",
+  "commit": "56b1a960581f7329671b714406cfd700c8612a42",
+  "skillBody": {
+    "sha256": "b6a1c20a21eca907180850bba75c4a7fe6181d5e1bdac16c5876bcdd0dfd03e4",
+    "byteLength": 2647
+  },
+  "gitBlobs": {
+    "references/examples.md": "5b5fe80ba6e371e1a72588ed0def3ffbc544f963",
+    "references/generation-rules.md": "e3eee837e1ee5177e16056a57ed490fbe8d16bdf",
+    "references/mutation-rules.md": "619fa064a2729e687be0a29c837e536246cc30c5",
+    "references/output-format.md": "ce73a164f0ee47cd92930f2ce6dd214be087ad0b",
+    "examples/low.md": "6f40cb1bfc5fe1751322f8739fa953e7ec93c3cf",
+    "examples/medium.md": "e69f716372b7a7891f0a2a326b7bbc8d5664900e",
+    "examples/high.md": "90c169d00445b646dfcc0e560cfa896bb258feb0",
+    "agents/openai.yaml": "dcac18c4794d4b4ef23f35abd232c632ca8e03ab",
+    "assets/icon.svg": "f19f1b68e96ba7df24829e7aec93ebd17396a341"
+  }
+}
