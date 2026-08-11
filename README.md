@@ -28,7 +28,7 @@ Start by testing the interaction model at [https://idea.ludi-lab.com/](https://i
 電子工作、夏、食べ物。Mutation Highでアイデア生成
 ```
 
-最速の導線は、上記のように入力して生成を確認してから、GitHub リリースの `idea-generator-vX.Y.Z.zip` をダウンロードし、**Skills の ZIP アップロード**でインポートすることです。  
+最速の導線は、上記のように入力して生成を確認してから、GitHub リリースの `idea-generator-vX.Y.Z.zip` をダウンロードし、**Skills の ZIP アップロード**でインポートすることです。
 リリース ZIP を使うのが、最も確実で簡単な Skill 導入ルートです。
 
 ## How It Works
@@ -130,5 +130,5 @@ Use the release pipeline output from this repository:
 
 ## MIT License
 
-This project is licensed under the MIT License.  
+This project is licensed under the MIT License.
 See `LICENSE` for details.
