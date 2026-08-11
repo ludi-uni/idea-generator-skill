@@ -20,20 +20,28 @@
 
 ### Read
 - Approved design and implementation plan.
+- Committed baseline evaluation: `D:/0_my_folder/idea_mutator/.worktrees/idea-generator-sales-funnel` `docs/idea-generator-skill-evaluation.md` (read-only; per-command `safe.directory`).
+- Fresh forward outputs: `forward-high.md`, `forward-medium-lock.md`, and `forward-followup-missing.md` under the Task 7 SDD directory.
 
 ### Changed
-- None beyond planning documents.
+- This task state and `task-7-report.md` only; no Skill behavior files changed.
 
 ## Acceptance criteria
-- [ ] Standalone source and clean release package validate.
-- [ ] Draft PR CI passes.
-- [ ] Legacy active branch tip no longer maintains a duplicate Skill.
+- [x] Standalone source and clean release package validate.
+- [x] Draft PR CI passes (existing committed evidence; no remote rerun in this task).
+- [x] Legacy active branch tip no longer maintains a duplicate Skill (existing committed evidence).
 
 ## Tests
-- [ ] Closest Node tests, source validation, package dry-run, archive inspection, and remote CI.
+- [x] Forward-test review: all three fresh-context scenarios pass (see report).
+- [x] `node --test (Get-ChildItem tests -Filter '*.test.mjs' | ForEach-Object FullName)` — 60/60 pass, 0 fail.
+- [x] `node scripts/validate.mjs . --mode source` — passed.
+- [x] `pwsh -NoProfile -File scripts/package.ps1 -Version 1.0.0` — source validation, staged package validation, expanded package validation, and archive publication passed.
+- [x] Final archive expanded under a unique verified temp root; exactly 12 allowlisted files listed; `node scripts/validate.mjs <expanded>/idea-generator --mode package` passed; expanded text secret/private-path scan passed.
+- [x] `git diff --check` passed; final `git status --short` contains only this task state/report before commit (generated node_modules/store/dist/temp artifacts removed).
+- [x] Web/Desktop exclusion scan: no Web or Desktop repository file appears in the task diff.
 
 ## Open questions
-- None.
+- None for automated scope. GUI installation, clean-host Skill discovery, hosted CI rerun, and GitHub Release publication remain human/manual gates and were not claimed.
 
 ## Next action
-- Bootstrap the public repository without pushing directly to main.
+- Review and commit the verified evaluation state with `test: verify standalone skill behavior`; do not push, merge, tag, release, or deploy.
