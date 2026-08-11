@@ -24,13 +24,20 @@
 - Fresh forward outputs: `forward-high.md`, `forward-medium-lock.md`, and `forward-followup-missing.md` under the Task 7 SDD directory.
 
 ### Changed
-- This task state and `task-7-report.md` only; no Skill behavior files changed.
+- Task 7 state/report plus this Task 8 state/report; no Skill behavior files changed.
 
 ## Acceptance criteria
 - [x] Standalone source and clean release package validate.
 - [ ] Draft PR CI passes (Task 8 evidence pending; no remote rerun in this task).
 - [ ] Legacy active branch tip no longer maintains a duplicate Skill (Task 8 evidence pending).
 - Task 8 owns the CI and legacy-duplication evidence for these two acceptance items.
+
+## Task 8 evidence
+- Standalone local verification: direct Node tests 60/60 passed, source validation passed, package dry-run passed, and the dirty-test mapping passed 2/2 (`forward-slash UNC` and `continues secret scanning after a broken Skill link`).
+- Legacy cleanup commit: `4850de5` on `codex/idea-generator-sales-funnel`; README pointer and package script removal plus only the planned duplicate Skill, validator/packager/test, evaluation, and sales-funnel plan/spec deletions. Legacy absence search and direct ESLint passed.
+- Prescribed legacy `pnpm test`, `pnpm typecheck`, and `pnpm lint` could not reach repository scripts because pnpm attempted `GET https://registry.npmjs.org/pnpm` and failed; direct tsc/vitest hit pre-existing EPERM writes through the worktree `node_modules` junction. These are reported limitations, not scope expansions.
+- GitHub publication stopped before remote writes: `gh auth status` reports the active `ludi-uni` token is invalid and requires `gh auth login`. No branch push, Draft PR, hosted CI inspection, tag, release, or deployment was performed.
+- Plane `IDEAGENE-1` was read and kept `In Progress`; one concise blocker/verification comment was posted.
 
 ## Tests
 - [x] Forward-test review: all three fresh-context scenarios pass (see report).
@@ -45,4 +52,4 @@
 - None for automated scope. GUI installation, clean-host Skill discovery, hosted CI rerun, and GitHub Release publication remain human/manual gates and were not claimed.
 
 ## Next action
-- Review and commit the verified evaluation state with `test: verify standalone skill behavior`; do not push, merge, tag, release, or deploy.
+- Re-authenticate GitHub CLI, then push both feature branches, create/inspect Draft PRs and hosted checks, and complete the two pending acceptance items; do not merge, tag, release, or deploy.
