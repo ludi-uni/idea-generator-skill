@@ -28,8 +28,9 @@
 
 ## Acceptance criteria
 - [x] Standalone source and clean release package validate.
-- [x] Draft PR CI passes (existing committed evidence; no remote rerun in this task).
-- [x] Legacy active branch tip no longer maintains a duplicate Skill (existing committed evidence).
+- [ ] Draft PR CI passes (Task 8 evidence pending; no remote rerun in this task).
+- [ ] Legacy active branch tip no longer maintains a duplicate Skill (Task 8 evidence pending).
+- Task 8 owns the CI and legacy-duplication evidence for these two acceptance items.
 
 ## Tests
 - [x] Forward-test review: all three fresh-context scenarios pass (see report).
