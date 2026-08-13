@@ -3,6 +3,10 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 
+const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const packageMetadata = JSON.parse(readFileSync(join(repositoryRoot, "package.json"), "utf8"));
+const SOURCE_VERSION = packageMetadata.version;
+
 export const RELEASE_FILES = Object.freeze([
   "LICENSE",
   "README.md",
@@ -127,7 +131,7 @@ function validateMetadata(skillRoot, diagnostics, files) {
   }
   if (metadata.license !== "MIT") diagnostics.push("license must equal MIT");
   if (metadata.metadata?.author !== "Ludi Lab") diagnostics.push("author must equal Ludi Lab");
-  if (metadata.metadata?.version !== "1.0.0") diagnostics.push("version must equal 1.0.0");
+  if (metadata.metadata?.version !== SOURCE_VERSION) diagnostics.push(`version must equal ${SOURCE_VERSION}`);
 }
 
 function markdownTargetIsExternal(target) {
@@ -206,7 +210,7 @@ function validateExamples(root, diagnostics, files) {
   }
 }
 
-const SECRET_RULES = [
+export const SECRET_RULES = Object.freeze([
   ["private-key header", /-----BEGIN [^-\r\n]*PRIVATE KEY-----/i],
   ["token prefix", /\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{12,}|github_pat_[A-Za-z0-9_]{12,}|xox[baprs]-[A-Za-z0-9-]{8,}|npm_[A-Za-z0-9]{12,}|pypi-[A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{20,}|Bearer\s+[A-Za-z0-9._-]{12,})\b/i],
   ["secret assignment", /\b(?:api[_-]?key|secret|token|password|passwd|private[_-]?key)\s*[:=]\s*["']?[^\s"']{4,}/i],
@@ -214,7 +218,7 @@ const SECRET_RULES = [
   ["Windows user-profile path", /\b[A-Za-z]:\\Users\\[^\\/\r\n]+(?:\\[^\\/\r\n]+)*/i],
   ["Unix home path", /(?:^|[\s"'(])(?:~\/|\/home\/[^\s"')]+|\/Users\/[^\s"')]+)/i],
   ["UNC path", /(?:^|[\s"'(])(?:\\\\[^\\/\s]+\\[^\r\n\s]+|\/\/[^\/\s]+\/[^\r\n\s]+)/],
-];
+]);
 
 function scanSecrets(root, files, diagnostics) {
   for (const relativeName of RELEASE_FILES) {
