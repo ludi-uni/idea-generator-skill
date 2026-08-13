@@ -279,3 +279,20 @@ test("rejects unsafe Plugin archive entries", async (t) => {
     });
   }
 });
+
+test("submission test drafts contain five positive and three negative cases", () => {
+  const document = readFileSync(join(repositoryRoot, "docs", "plugin-submission-tests.md"), "utf8");
+  const sections = [...document.matchAll(/^### (Positive Test|Negative Test) \d+.*$/gm)];
+  assert.equal(sections.filter(([heading]) => heading.startsWith("### Positive Test")).length, 5);
+  assert.equal(sections.filter(([heading]) => heading.startsWith("### Negative Test")).length, 3);
+  for (let index = 0; index < sections.length; index++) {
+    const start = sections[index].index;
+    const end = sections[index + 1]?.index ?? document.length;
+    const section = document.slice(start, end);
+    assert.match(section, /User Prompt:/);
+    assert.match(section, /Expected Skill Activation:/);
+    assert.match(section, /Expected Behavior:/);
+    assert.match(section, /Expected Result Shape:/);
+    assert.match(section, /Required Fixture:/);
+  }
+});
