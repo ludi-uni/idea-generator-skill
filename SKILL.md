@@ -4,7 +4,7 @@ description: Use when the user asks for an idea generator, conceptual crossbreed
 license: MIT
 metadata:
   author: Ludi Lab
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # Idea Generator

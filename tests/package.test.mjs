@@ -18,6 +18,7 @@ import test from "node:test";
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const packageScript = join(repositoryRoot, "scripts", "package.ps1");
 const validator = join(repositoryRoot, "scripts", "validate.mjs");
+const packageVersion = JSON.parse(readFileSync(join(repositoryRoot, "package.json"), "utf8")).version;
 const normalizedTempRoot = `${resolve(tmpdir())}${sep}`;
 
 const RELEASE_FILES = [
@@ -206,10 +207,10 @@ test("packages the exact installable allowlist under one idea-generator root", (
   try {
     const outputDirectory = join(testRoot, "output");
     mkdirSync(outputDirectory, { recursive: true });
-    const zipPath = join(outputDirectory, "idea-generator-v1.0.0.zip");
+    const zipPath = join(outputDirectory, `idea-generator-v${packageVersion}.zip`);
     writeFileSync(zipPath, "preexisting archive");
 
-    const result = runPackage("1.0.0", outputDirectory);
+    const result = runPackage(packageVersion, outputDirectory);
     assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
 
     assert.equal(existsSync(zipPath), true);
