@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-const readme = readFileSync("README.md", "utf8");
+const readme = readFileSync("README.md", "utf8").replace(/\r\n/g, "\n");
 
 test("README contains required sections and content", () => {
   const required = [
@@ -13,6 +13,15 @@ test("README contains required sections and content", () => {
     "How It Works",
     "Install in ChatGPT",
     "Install in Claude.ai",
+    "Install as Agent Skill",
+    "Install as OpenAI Plugin",
+    "Status: Not yet published to the public Plugin Directory",
+    "Build Plugin Package",
+    "Validate",
+    "Architecture",
+    "Single Source of Truth",
+    "idea-generator-plugin-v",
+    "package.json",
     "Mutation Levels",
     "Low",
     "Medium",

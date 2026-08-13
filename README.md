@@ -57,6 +57,54 @@ Start by testing the interaction model at [https://idea.ludi-lab.com/](https://i
 - Codex: place this Skill in the OpenAI skills path on the local filesystem.
 - Claude Code: use the `Skills` directory-based installation flow for filesystem-based loading.
 
+## Install as Agent Skill
+
+Download the standalone release artifact `idea-generator-vX.Y.Z.zip` from GitHub Releases and upload or extract it through the Agent Skill installation flow supported by your client. This remains the canonical standalone Skill package for this repository.
+
+## Install as OpenAI Plugin
+
+The generated `idea-generator-plugin-vX.Y.Z.zip` is an OpenAI skills-only Plugin package with `.codex-plugin/plugin.json` and the Skill under `skills/idea-generator/`. It is intended for local validation now and for future Plugin Directory submission.
+
+Status: Not yet published to the public Plugin Directory
+
+The Plugin package does not include MCP server, App, OAuth, backend, or custom UI configuration. Public availability and Directory installation will depend on the eventual OpenAI submission process.
+
+## Build Plugin Package
+
+Use the repository version in `package.json` as the single version source:
+
+```powershell
+npm run build:plugin
+```
+
+The command writes `dist/idea-generator-plugin/` and `dist/idea-generator-plugin-v<version>.zip`. It validates the source Skill, reuses the standalone package allowlist, generates the Plugin manifest, checks source parity, and validates the ZIP before publishing those outputs.
+
+## Validate
+
+Run the existing Skill checks and the Plugin checks together:
+
+```powershell
+npm run validate
+npm test
+node scripts/validate-plugin.mjs dist/idea-generator-plugin --source-root .
+$version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+./scripts/validate-plugin-archive.ps1 -ArchivePath (Join-Path 'dist' "idea-generator-plugin-v$version.zip") -SourceRoot .
+```
+
+The Plugin validator rejects stale or extra Skill files, MCP/App configuration, unsafe archive paths, secrets, and private local paths.
+
+## Architecture
+
+```text
+Source Skill
+    ↓
+Plugin packaging
+    ↓
+OpenAI skills-only Plugin
+```
+
+The existing Skill is the Single Source of Truth. The Plugin builder invokes the existing standalone Skill packager and generates the manifest and Plugin directory from that validated output. `SKILL.md`, references, examples, assets, and other runtime files are not maintained as a second hand-copied Plugin source.
+
 ## Mutation Levels
 
 Mutation values map to these ranges from the frozen `references/mutation-rules.md`:
@@ -125,8 +173,10 @@ The installable Skill itself has no runtime scripts.
 Use the release pipeline output from this repository:
 
 - Validate source with `node scripts/validate.mjs . --mode source`.
-- Build and verify the release ZIP through repository scripts and CI.
-- Confirm the ZIP contains only runtime files for install.
+- Keep `package.json` at the release version and create the matching Git tag `v<version>`.
+- Build and verify the standalone `idea-generator-v<version>.zip` and Plugin `idea-generator-plugin-v<version>.zip` through repository scripts and CI.
+- Confirm each ZIP contains only its validated runtime files for install.
+- Plugin publication to the public Plugin Directory is not part of this repository workflow yet.
 
 ## MIT License
 

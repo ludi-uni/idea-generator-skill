@@ -25,6 +25,18 @@ jobs:
         run: npm test
       - name: Validate source
         run: npm run validate
+      - name: Build OpenAI Plugin
+        shell: pwsh
+        run: ./scripts/package-plugin.ps1 -OutputDirectory dist
+      - name: Validate Plugin Tree
+        run: node scripts/validate-plugin.mjs dist/idea-generator-plugin --source-root .
+      - name: Validate Plugin Source Parity
+        run: node scripts/validate-plugin.mjs dist/idea-generator-plugin --source-root .
+      - name: Validate Plugin Archive
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          ./scripts/validate-plugin-archive.ps1 -ArchivePath (Join-Path 'dist' "idea-generator-plugin-v$version.zip") -SourceRoot .
       - name: Package dry-run
         shell: pwsh
         run: ./scripts/package.ps1 -Version 0.0.0 -OutputDirectory dist
