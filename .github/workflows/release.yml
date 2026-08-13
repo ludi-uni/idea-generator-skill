@@ -66,7 +66,17 @@ jobs:
           } finally {
             $archive.Dispose()
           }
+      - name: Package Plugin release
+        shell: pwsh
+        run: ./scripts/package-plugin.ps1 -Version "${{ env.VERSION }}" -OutputDirectory dist
+      - name: Validate Plugin Tree
+        run: node scripts/validate-plugin.mjs dist/idea-generator-plugin --source-root .
+      - name: Validate Plugin Source Parity
+        run: node scripts/validate-plugin.mjs dist/idea-generator-plugin --source-root .
+      - name: Validate Plugin Archive
+        shell: pwsh
+        run: ./scripts/validate-plugin-archive.ps1 -ArchivePath (Join-Path 'dist' "idea-generator-plugin-v${{ env.VERSION }}.zip") -SourceRoot .
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$TAG" "dist/idea-generator-$TAG.zip" --verify-tag --generate-notes --title "Idea Generator $TAG"
+        run: gh release create "$TAG" "dist/idea-generator-$TAG.zip" "dist/idea-generator-plugin-$TAG.zip" --verify-tag --generate-notes --title "Idea Generator $TAG"

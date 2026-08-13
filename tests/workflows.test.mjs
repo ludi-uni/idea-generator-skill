@@ -124,8 +124,21 @@ function assertStableTagContract(step) {
 function assertPublishContract(step) {
   assert.equal(step.shell, undefined, "publish must use the runner's default shell");
   assert.deepEqual(executableLines(step), [
-    'gh release create "$TAG" "dist/idea-generator-$TAG.zip" --verify-tag --generate-notes --title "Idea Generator $TAG"',
+    'gh release create "$TAG" "dist/idea-generator-$TAG.zip" "dist/idea-generator-plugin-$TAG.zip" --verify-tag --generate-notes --title "Idea Generator $TAG"',
   ]);
+}
+
+function assertPluginTreeContract(step) {
+  assert.equal(step.shell, undefined, step.name + " must use the runner's default shell");
+  assertExactRun(step, "node scripts/validate-plugin.mjs dist/idea-generator-plugin --source-root .");
+}
+
+function assertPluginArchiveContract(step, expectedArchivePath) {
+  assert.equal(step.shell, "pwsh", step.name + " must run under PowerShell");
+  const lines = executableLines(step);
+  assert.ok(lines.some((line) => line.includes("scripts/validate-plugin-archive.ps1")), step.name + " must validate the Plugin archive");
+  assert.ok(lines.some((line) => line.includes(expectedArchivePath)), step.name + " must validate the versioned Plugin archive");
+  assert.ok(lines.some((line) => line.includes("-SourceRoot .")), step.name + " must validate against the source root");
 }
 
 function assertReleaseTokenScope(workflow) {
@@ -170,6 +183,10 @@ test("CI triggers on pull requests and main pushes with read-only permissions", 
   const install = namedStep(workflow, jobName, "Install dependencies");
   const tests = namedStep(workflow, jobName, "Run tests");
   const validation = namedStep(workflow, jobName, "Validate source");
+  const pluginBuild = namedStep(workflow, jobName, "Build OpenAI Plugin");
+  const pluginTree = namedStep(workflow, jobName, "Validate Plugin Tree");
+  const pluginParity = namedStep(workflow, jobName, "Validate Plugin Source Parity");
+  const pluginArchive = namedStep(workflow, jobName, "Validate Plugin Archive");
   const packaging = namedStep(workflow, jobName, "Package dry-run");
   assertExactRun(install, "npm ci");
   assertExactRun(tests, "npm test");
@@ -177,11 +194,20 @@ test("CI triggers on pull requests and main pushes with read-only permissions", 
   assert.equal(install.shell, undefined);
   assert.equal(tests.shell, undefined);
   assert.equal(validation.shell, undefined);
+  assert.equal(pluginBuild.shell, "pwsh");
+  assertExactRun(pluginBuild, "./scripts/package-plugin.ps1 -OutputDirectory dist");
+  assertPluginTreeContract(pluginTree);
+  assertPluginTreeContract(pluginParity);
+  assertPluginArchiveContract(pluginArchive, '"idea-generator-plugin-v$version.zip"');
   assert.equal(packaging.shell, "pwsh");
   assertExactRun(packaging, "./scripts/package.ps1 -Version 0.0.0 -OutputDirectory dist");
   assert.ok(stepIndex(workflow, jobName, "Install dependencies") < stepIndex(workflow, jobName, "Run tests"));
   assert.ok(stepIndex(workflow, jobName, "Run tests") < stepIndex(workflow, jobName, "Validate source"));
-  assert.ok(stepIndex(workflow, jobName, "Validate source") < stepIndex(workflow, jobName, "Package dry-run"));
+  assert.ok(stepIndex(workflow, jobName, "Validate source") < stepIndex(workflow, jobName, "Build OpenAI Plugin"));
+  assert.ok(stepIndex(workflow, jobName, "Build OpenAI Plugin") < stepIndex(workflow, jobName, "Validate Plugin Tree"));
+  assert.ok(stepIndex(workflow, jobName, "Validate Plugin Tree") < stepIndex(workflow, jobName, "Validate Plugin Source Parity"));
+  assert.ok(stepIndex(workflow, jobName, "Validate Plugin Source Parity") < stepIndex(workflow, jobName, "Validate Plugin Archive"));
+  assert.ok(stepIndex(workflow, jobName, "Validate Plugin Archive") < stepIndex(workflow, jobName, "Package dry-run"));
   assert.ok(stepIndex(workflow, jobName, "Package dry-run") < stepIndex(workflow, jobName, "Verify archive allowlist"));
   assertArchiveContract(namedStep(workflow, jobName, "Verify archive allowlist"));
 });
@@ -220,6 +246,10 @@ test("release executes tests and validation before packaging", () => {
   const validation = namedStep(workflow, jobName, "Validate source");
   const tagValidation = namedStep(workflow, jobName, "Validate release tag");
   const packaging = namedStep(workflow, jobName, "Package release");
+  const pluginPackaging = namedStep(workflow, jobName, "Package Plugin release");
+  const pluginTree = namedStep(workflow, jobName, "Validate Plugin Tree");
+  const pluginParity = namedStep(workflow, jobName, "Validate Plugin Source Parity");
+  const pluginArchive = namedStep(workflow, jobName, "Validate Plugin Archive");
 
   assertExactRun(install, "npm ci");
   assertExactRun(tests, "npm test");
@@ -233,6 +263,14 @@ test("release executes tests and validation before packaging", () => {
   assert.ok(stepIndex(workflow, jobName, "Validate release tag") < stepIndex(workflow, jobName, "Package release"));
   assert.ok(stepIndex(workflow, jobName, "Package release") < stepIndex(workflow, jobName, "Verify archive allowlist"));
   assertArchiveContract(namedStep(workflow, jobName, "Verify archive allowlist"));
+  assert.equal(pluginPackaging.shell, "pwsh");
+  assertExactRun(pluginPackaging, './scripts/package-plugin.ps1 -Version "${{ env.VERSION }}" -OutputDirectory dist');
+  assertPluginTreeContract(pluginTree);
+  assertPluginTreeContract(pluginParity);
+  assertPluginArchiveContract(pluginArchive, '"idea-generator-plugin-v${{ env.VERSION }}.zip"');
+  assert.ok(stepIndex(workflow, jobName, "Package Plugin release") < stepIndex(workflow, jobName, "Validate Plugin Tree"));
+  assert.ok(stepIndex(workflow, jobName, "Validate Plugin Tree") < stepIndex(workflow, jobName, "Validate Plugin Source Parity"));
+  assert.ok(stepIndex(workflow, jobName, "Validate Plugin Source Parity") < stepIndex(workflow, jobName, "Validate Plugin Archive"));
 });
 
 test("release publishes the exact tag archive with a scoped GitHub token", () => {
@@ -241,7 +279,7 @@ test("release publishes the exact tag archive with a scoped GitHub token", () =>
 
   assertPublishContract(publishStep);
   assert.ok(
-    stepIndex(workflow, "release", "Verify archive allowlist") <
+    stepIndex(workflow, "release", "Validate Plugin Archive") <
       stepIndex(workflow, "release", "Publish GitHub release"),
     "release must verify the archive before publishing",
   );
