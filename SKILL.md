@@ -2,9 +2,6 @@
 name: idea-generator
 description: Use when the user asks for an idea generator, conceptual crossbreeding, mutation, evolution, recombination of existing ideas, or novel concepts derived from unlike sources; also use for follow-ups that evolve, cross, or lock elements of previously generated ideas. Do not trigger for generic brainstorming with no request for this method.
 license: MIT
-metadata:
-  author: Ludi Lab
-  version: "1.0.1"
 ---
 
 # Idea Generator

@@ -137,9 +137,12 @@ try {
     skills = './skills/'
     interface = [ordered]@{
       displayName = 'Idea Generator'
-      shortDescription = 'Crossbreed and mutate concepts into structured ideas.'
+      shortDescription = 'Crossbreed ideas creatively'
       longDescription = 'Generate ideas by decomposing concepts into Idea DNA, crossbreeding and mutating them while preserving explicit constraints and locks.'
       developerName = 'Ludi Lab'
+      category = 'Creativity'
+      composerIcon = './skills/idea-generator/assets/icon.svg'
+      logo = './skills/idea-generator/assets/icon.svg'
     }
   }
   $manifestJson = ($manifest | ConvertTo-Json -Depth 10) + [Environment]::NewLine

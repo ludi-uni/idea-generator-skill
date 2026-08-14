@@ -24,6 +24,15 @@ const packageVersion = JSON.parse(readFileSync(join(repositoryRoot, "package.jso
 const pluginPackager = join(repositoryRoot, "scripts", "package-plugin.ps1");
 const pluginArchiveValidator = join(repositoryRoot, "scripts", "validate-plugin-archive.ps1");
 const temporaryRoots = [];
+const validInterface = {
+  displayName: "Idea Generator",
+  shortDescription: "Crossbreed ideas creatively",
+  longDescription: "Generate structured ideas.",
+  developerName: "Ludi Lab",
+  category: "Creativity",
+  composerIcon: "./skills/idea-generator/assets/icon.svg",
+  logo: "./skills/idea-generator/assets/icon.svg",
+};
 
 function createPluginFixture({ manifest = {}, copyRuntime = true } = {}) {
   const parent = mkdtempSync(join(tmpdir(), "idea-generator-plugin-test-"));
@@ -49,6 +58,7 @@ function createPluginFixture({ manifest = {}, copyRuntime = true } = {}) {
         version: packageVersion,
         description: "Generate structured ideas.",
         skills: "./skills/",
+        interface: validInterface,
         ...manifest,
       },
       null,
@@ -79,6 +89,62 @@ test("rejects a missing manifest, wrong skills path, and wrong version", () => {
 
   const wrongVersion = createPluginFixture({ manifest: { version: "2.0.0" } });
   assert.match(validatePluginTree(wrongVersion.pluginRoot, { sourceRoot: repositoryRoot }).join("\n"), /version/i);
+});
+
+test("requires valid listing branding metadata and final-directory description length", () => {
+  const missingLogo = createPluginFixture({
+    manifest: { interface: { ...validInterface, logo: undefined } },
+  });
+  assert.match(
+    validatePluginTree(missingLogo.pluginRoot, { sourceRoot: repositoryRoot }).join("\n"),
+    /logo.*required|missing.*logo/i,
+  );
+
+  const missingComposerIcon = createPluginFixture({
+    manifest: { interface: { ...validInterface, composerIcon: undefined } },
+  });
+  assert.match(
+    validatePluginTree(missingComposerIcon.pluginRoot, { sourceRoot: repositoryRoot }).join("\n"),
+    /composerIcon.*required|missing.*composerIcon/i,
+  );
+
+  const missingAsset = createPluginFixture({
+    manifest: { interface: { ...validInterface, logo: "./missing.svg" } },
+  });
+  assert.match(
+    validatePluginTree(missingAsset.pluginRoot, { sourceRoot: repositoryRoot }).join("\n"),
+    /referenced.*image|logo.*exist|missing.*asset/i,
+  );
+
+  const tooLong = createPluginFixture({
+    manifest: { interface: { ...validInterface, shortDescription: "x".repeat(31) } },
+  });
+  assert.match(
+    validatePluginTree(tooLong.pluginRoot, { sourceRoot: repositoryRoot }).join("\n"),
+    /shortDescription.*30|30.*shortDescription/i,
+  );
+});
+
+test("rejects non-square or undersized referenced SVG assets", () => {
+  const tooSmall = createPluginFixture();
+  writeFileSync(
+    join(tooSmall.skillRoot, "assets", "icon.svg"),
+    '<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"></svg>\n',
+  );
+  assert.match(
+    validatePluginTree(tooSmall.pluginRoot, { sourceRoot: repositoryRoot }).join("\n"),
+    /48|square|dimension/i,
+  );
+
+  const nonSquare = createPluginFixture();
+  writeFileSync(
+    join(nonSquare.skillRoot, "assets", "icon.svg"),
+    '<svg width="96" height="48" viewBox="0 0 96 48" xmlns="http://www.w3.org/2000/svg"></svg>\n',
+  );
+  assert.match(
+    validatePluginTree(nonSquare.pluginRoot, { sourceRoot: repositoryRoot }).join("\n"),
+    /square|dimension/i,
+  );
 });
 
 test("rejects stale, missing, extra, symlink, and forbidden MCP/App files", () => {
@@ -221,6 +287,10 @@ test("generates a skills-only manifest and exact Skill payload", () => {
   const manifest = JSON.parse(readFileSync(join(pluginRoot, ".codex-plugin", "plugin.json"), "utf8"));
   assert.equal(manifest.version, packageVersion);
   assert.equal(manifest.skills, "./skills/");
+  assert.equal(manifest.interface.shortDescription, "Crossbreed ideas creatively");
+  assert.equal(manifest.interface.category, "Creativity");
+  assert.equal(manifest.interface.composerIcon, "./skills/idea-generator/assets/icon.svg");
+  assert.equal(manifest.interface.logo, "./skills/idea-generator/assets/icon.svg");
   assert.equal("mcpServers" in manifest, false);
   assert.equal("apps" in manifest, false);
   assert.equal("hooks" in manifest, false);

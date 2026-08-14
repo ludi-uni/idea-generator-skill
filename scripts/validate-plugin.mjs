@@ -11,7 +11,18 @@ import { RELEASE_FILES, SECRET_RULES, validateSkill } from "./validate.mjs";
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PLUGIN_ROOT_NAME = "idea-generator-plugin";
 const REQUIRED_MANIFEST_FIELDS = ["name", "version", "description", "skills"];
+const REQUIRED_INTERFACE_FIELDS = [
+  "displayName",
+  "shortDescription",
+  "longDescription",
+  "developerName",
+  "category",
+  "composerIcon",
+  "logo",
+];
 const FORBIDDEN_MANIFEST_FIELDS = ["mcpServers", "apps", "hooks"];
+const IMAGE_EXTENSIONS = new Set([".svg", ".png", ".jpg", ".jpeg", ".webp"]);
+const FINAL_DIRECTORY_SHORT_DESCRIPTION_LIMIT = 30;
 const FORBIDDEN_PATH_RULES = [
   ["MCP/App configuration", /(?:^|\/)\.(?:mcp|app)\.json$/i],
   ["App directory", /(?:^|\/)apps(?:\/|$)/i],
@@ -104,6 +115,91 @@ function readSourceVersion(sourceRoot, diagnostics) {
   }
 }
 
+function parseSvgNumber(value) {
+  if (typeof value !== "string" || !/^[+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim())) {
+    return null;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : null;
+}
+
+function validateSvgDimensions(assetPath, relativeName, diagnostics) {
+  let contents;
+  try {
+    contents = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(assetPath));
+  } catch (error) {
+    diagnostics.push(`${relativeName} is not valid UTF-8 SVG: ${error.message}`);
+    return;
+  }
+
+  const rootMatch = contents.trim().replace(/^\uFEFF/, "").match(/<svg\b([^>]*)>/i);
+  if (!rootMatch) {
+    diagnostics.push(`${relativeName} is not a valid SVG root`);
+    return;
+  }
+  const attributes = rootMatch[1];
+  const attribute = (name) => attributes.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']+)["']`, "i"))?.[1]?.trim();
+  const widthValue = attribute("width");
+  const heightValue = attribute("height");
+  const viewBoxValue = attribute("viewBox");
+  let dimensions = null;
+
+  if (viewBoxValue !== undefined) {
+    const values = viewBoxValue.split(/[\s,]+/).filter(Boolean).map(Number);
+    if (values.length !== 4 || values.some((value) => !Number.isFinite(value)) || values[2] <= 0 || values[3] <= 0) {
+      diagnostics.push(`${relativeName} has an invalid SVG viewBox`);
+      return;
+    }
+    dimensions = [values[2], values[3]];
+  }
+
+  if (widthValue !== undefined || heightValue !== undefined) {
+    const width = parseSvgNumber(widthValue);
+    const height = parseSvgNumber(heightValue);
+    if (width === null || height === null) {
+      diagnostics.push(`${relativeName} must use numeric SVG width and height`);
+      return;
+    }
+    if (width !== height) diagnostics.push(`${relativeName} must be square`);
+    if (width < 48 || height < 48) diagnostics.push(`${relativeName} dimensions must be at least 48x48`);
+    if (dimensions === null) dimensions = [width, height];
+  }
+
+  if (dimensions === null) {
+    diagnostics.push(`${relativeName} must define a numeric SVG viewBox or width and height`);
+    return;
+  }
+  if (dimensions[0] !== dimensions[1]) diagnostics.push(`${relativeName} viewBox must be square`);
+  if (dimensions[0] < 48 || dimensions[1] < 48) diagnostics.push(`${relativeName} viewBox dimensions must be at least 48x48`);
+}
+
+function resolveManifestAsset(pluginRoot, manifestPath, field, files, diagnostics) {
+  if (typeof manifestPath !== "string" || manifestPath.trim().length === 0) {
+    diagnostics.push(`interface.${field} is required`);
+    return null;
+  }
+  if (!manifestPath.startsWith("./") || isAbsolute(manifestPath)) {
+    diagnostics.push(`interface.${field} must be a relative path starting with ./`);
+    return null;
+  }
+  const candidate = manifestPath.slice(2).replaceAll("/", sep);
+  const resolvedCandidate = resolve(pluginRoot, candidate);
+  const relativeCandidate = displayPath(relative(pluginRoot, resolvedCandidate));
+  if (!relativeCandidate || relativeCandidate === ".." || relativeCandidate.startsWith("../") || relativeCandidate.includes("/../")) {
+    diagnostics.push(`interface.${field} must stay inside the Plugin root`);
+    return null;
+  }
+  const assetPath = files.get(relativeCandidate);
+  if (!assetPath) {
+    diagnostics.push(`interface.${field} referenced image does not exist: ${manifestPath}`);
+    return null;
+  }
+  const extension = manifestPath.slice(manifestPath.lastIndexOf(".")).toLowerCase();
+  if (!IMAGE_EXTENSIONS.has(extension)) diagnostics.push(`interface.${field} must reference an image asset`);
+  if (extension === ".svg") validateSvgDimensions(assetPath, relativeCandidate, diagnostics);
+  return assetPath;
+}
+
 function validateManifest(pluginRoot, files, sourceVersion, diagnostics) {
   const manifestRelative = ".codex-plugin/plugin.json";
   const manifestPath = files.get(manifestRelative);
@@ -134,6 +230,22 @@ function validateManifest(pluginRoot, files, sourceVersion, diagnostics) {
     diagnostics.push("manifest description must be non-empty");
   }
   if (manifest.skills !== "./skills/") diagnostics.push("manifest skills path must equal ./skills/");
+  const manifestInterface = manifest.interface;
+  if (!manifestInterface || typeof manifestInterface !== "object" || Array.isArray(manifestInterface)) {
+    diagnostics.push("manifest interface must be an object");
+  } else {
+    for (const field of REQUIRED_INTERFACE_FIELDS) {
+      if (!(field in manifestInterface)) diagnostics.push(`interface.${field} is required`);
+    }
+    if (typeof manifestInterface.shortDescription !== "string" || manifestInterface.shortDescription.trim().length === 0) {
+      diagnostics.push("interface.shortDescription must be non-empty");
+    } else if (manifestInterface.shortDescription.length > FINAL_DIRECTORY_SHORT_DESCRIPTION_LIMIT) {
+      diagnostics.push(`interface.shortDescription must be at most ${FINAL_DIRECTORY_SHORT_DESCRIPTION_LIMIT} characters for final directory submission`);
+    }
+    if (manifestInterface.category !== "Creativity") diagnostics.push("interface.category must equal Creativity");
+    resolveManifestAsset(pluginRoot, manifestInterface.composerIcon, "composerIcon", files, diagnostics);
+    resolveManifestAsset(pluginRoot, manifestInterface.logo, "logo", files, diagnostics);
+  }
   for (const field of FORBIDDEN_MANIFEST_FIELDS) {
     if (field in manifest) diagnostics.push(`${field} is forbidden for a skills-only Plugin`);
   }
