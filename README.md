@@ -2,7 +2,7 @@
 
 An Agent Skill for generating ideas through decomposition, crossbreeding, and mutation.
 
-[Try the Web Demo](https://idea.ludi-lab.com/) · [Download the latest release](https://github.com/ludi-uni/idea-generator-skill/releases/latest)
+[Try the Web Demo](https://idea.ludi-lab.com/) · [Install Idea Generator as an OpenAI Plugin](https://chatgpt.com/plugins/plugins_6a7eaa927ac48191b4346001cee2da3c) · [Download the latest release](https://github.com/ludi-uni/idea-generator-skill/releases/latest)
 
 Unlike generic brainstorming, Idea Generator first decomposes source concepts into Idea DNA, then applies crossover and mutation while preserving explicit constraints and locks.
 
@@ -63,9 +63,13 @@ Download the standalone release artifact `idea-generator-vX.Y.Z.zip` from GitHub
 
 ## Install as OpenAI Plugin
 
+[Install Idea Generator as an OpenAI Plugin](https://chatgpt.com/plugins/plugins_6a7eaa927ac48191b4346001cee2da3c)
+
+Use the direct installation link above to add Idea Generator as an OpenAI Plugin. This link is available before public Plugin Directory publication.
+
 The generated `idea-generator-plugin-vX.Y.Z.zip` is an OpenAI skills-only Plugin package with `.codex-plugin/plugin.json` and the Skill under `skills/idea-generator/`. It is intended for local validation now and for future Plugin Directory submission.
 
-Status: Not yet published to the public Plugin Directory
+Status: Not yet published to the public Plugin Directory; direct installation is available through the link above.
 
 The Plugin package does not include MCP server, App, OAuth, backend, or custom UI configuration. Public availability and Directory installation will depend on the eventual OpenAI submission process.
 
