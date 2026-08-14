@@ -4,8 +4,6 @@ import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const packageMetadata = JSON.parse(readFileSync(join(repositoryRoot, "package.json"), "utf8"));
-const SOURCE_VERSION = packageMetadata.version;
 
 export const RELEASE_FILES = Object.freeze([
   "LICENSE",
@@ -130,8 +128,6 @@ function validateMetadata(skillRoot, diagnostics, files) {
     diagnostics.push("description must be at most 1024 characters");
   }
   if (metadata.license !== "MIT") diagnostics.push("license must equal MIT");
-  if (metadata.metadata?.author !== "Ludi Lab") diagnostics.push("author must equal Ludi Lab");
-  if (metadata.metadata?.version !== SOURCE_VERSION) diagnostics.push(`version must equal ${SOURCE_VERSION}`);
 }
 
 function markdownTargetIsExternal(target) {

@@ -13,7 +13,6 @@ import { dirname, join } from "node:path";
 import { validateSkill } from "../scripts/validate.mjs";
 
 const roots = [];
-const packageVersion = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 
 afterEach(() => {
   while (roots.length > 0) rmSync(roots.pop(), { recursive: true, force: true });
@@ -36,7 +35,7 @@ function writeValidSkill(root) {
   const files = {
     "LICENSE": "MIT License\n",
     "README.md": "# Idea Generator\n",
-    "SKILL.md": `---\nname: idea-generator\ndescription: Test fixture.\nlicense: MIT\nmetadata:\n  author: Ludi Lab\n  version: \"${packageVersion}\"\n---\n# Skill\n`,
+    "SKILL.md": "---\nname: idea-generator\ndescription: Test fixture.\nlicense: MIT\n---\n# Skill\n",
     "agents/openai.yaml": "interface:\n  display_name: Idea Generator\n",
     "assets/icon.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>\n",
     "examples/high.md": "# High mutation example\n\n- Mutation: High / 80\n\n## Idea 1\n\n### DNA\n",
@@ -70,8 +69,6 @@ for (const [label, original, replacement, diagnostic] of [
   ["wrong Skill name", "name: idea-generator", "name: other-skill", /name must equal idea-generator/i],
   ["empty description", "description: Test fixture.", "description: \" \"", /description must be non-empty/i],
   ["wrong license", "license: MIT", "license: Apache-2.0", /license must equal MIT/i],
-  ["wrong author", "author: Ludi Lab", "author: Other", /author must equal Ludi Lab/i],
-  ["wrong version", `version: \"${packageVersion}\"`, "version: \"2.0.0\"", new RegExp(`version must equal ${packageVersion.replaceAll(".", "\\.")}`, "i")],
 ]) {
   test(`rejects ${label}`, () => {
     const root = writeValidSkill(fixtureRoot());
@@ -80,6 +77,19 @@ for (const [label, original, replacement, diagnostic] of [
     assert.match(validateSkill(root, { mode: "package" }).join("\n"), diagnostic);
   });
 }
+
+test("does not require legacy SKILL.md interface metadata", () => {
+  const root = writeValidSkill(fixtureRoot());
+  const skillPath = join(root, "SKILL.md");
+  writeFileSync(
+    skillPath,
+    readFileSync(skillPath, "utf8").replace(
+      "license: MIT",
+      "license: MIT\nmetadata:\n  author: Untrusted Legacy Value\n  version: \"0.0.0\"",
+    ),
+  );
+  assert.deepEqual(validateSkill(root, { mode: "package" }), []);
+});
 
 test("rejects descriptions longer than 1024 characters", () => {
   const root = writeValidSkill(fixtureRoot());
