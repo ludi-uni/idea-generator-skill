@@ -80,6 +80,13 @@ test("README links to official references", () => {
   assert.match(readme, /not guaranteed/i);
 });
 
+test("README provides the direct OpenAI Plugin installation link", () => {
+  const pluginInstallUrl = "https://chatgpt.com/plugins/plugins_6a7eaa927ac48191b4346001cee2da3c";
+  assert.ok(
+    readme.includes(`[Install Idea Generator as an OpenAI Plugin](${pluginInstallUrl})`),
+  );
+});
+
 test("README does not over-claim compatibility or marketing language", () => {
   const forbidden = [
     /Gemini/i,
